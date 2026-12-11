@@ -72,29 +72,29 @@ class TelegramDxBot:
         self.aprs_client = client
 
     def _register_handlers(self) -> None:
-        self.app.add_handler(CommandHandler(["start", "ayuda", "help"], self.cmd_help))
-        self.app.add_handler(CommandHandler("seguir", self.cmd_follow))
-        self.app.add_handler(CommandHandler("dejar", self.cmd_unfollow))
-        self.app.add_handler(CommandHandler("distancia", self.cmd_distance))
-        self.app.add_handler(CommandHandler("modo", self.cmd_mode))
-        self.app.add_handler(CommandHandler("silencio", self.cmd_cooldown))
+        self.app.add_handler(CommandHandler(["start", "help", "ayuda"], self.cmd_help))
+        self.app.add_handler(CommandHandler(["follow", "seguir"], self.cmd_follow))
+        self.app.add_handler(CommandHandler(["unfollow", "dejar"], self.cmd_unfollow))
+        self.app.add_handler(CommandHandler(["distance", "distancia"], self.cmd_distance))
+        self.app.add_handler(CommandHandler(["mode", "modo"], self.cmd_mode))
+        self.app.add_handler(CommandHandler(["cooldown", "silencio"], self.cmd_cooldown))
         self.app.add_handler(CommandHandler("qth", self.cmd_qth))
-        self.app.add_handler(CommandHandler("misnodos", self.cmd_list))
+        self.app.add_handler(CommandHandler(["nodes", "misnodos"], self.cmd_list))
         self.app.add_handler(CommandHandler("top", self.cmd_top))
-        self.app.add_handler(CommandHandler("estado", self.cmd_status))
+        self.app.add_handler(CommandHandler(["status", "estado"], self.cmd_status))
 
     async def configure_menu(self) -> None:
         commands = [
-            BotCommand("seguir", "Seguir un nodo RF: /seguir LU4HNE-10 100 [directo]"),
-            BotCommand("misnodos", "Ver nodos monitoreados en este chat"),
-            BotCommand("distancia", "Cambiar km mínimos: /distancia LU4HNE-10 150"),
-            BotCommand("modo", "Cambiar filtro RF: /modo LU4HNE-10 directo|todos"),
-            BotCommand("silencio", "Cambiar cooldown anti-spam (min)"),
-            BotCommand("qth", "Fijar coordenadas manuales de un nodo"),
-            BotCommand("top", "Ranking de DX RF escuchados (ej: /top 24)"),
-            BotCommand("dejar", "Dejar de seguir un nodo"),
-            BotCommand("estado", "Ver estado de conexión a APRS-IS"),
-            BotCommand("ayuda", "Mostrar ayuda y ejemplos"),
+            BotCommand("follow", "Follow an RF node: /follow LU4HNE-10 100 [direct]"),
+            BotCommand("nodes", "List monitored nodes in this chat"),
+            BotCommand("distance", "Set min km: /distance LU4HNE-10 150"),
+            BotCommand("mode", "Set RF filter: /mode LU4HNE-10 direct|all"),
+            BotCommand("cooldown", "Set anti-spam cooldown (min)"),
+            BotCommand("qth", "Set manual node coordinates"),
+            BotCommand("top", "Top RF DX stations heard (e.g. /top 24)"),
+            BotCommand("unfollow", "Stop following a node"),
+            BotCommand("status", "Show APRS-IS connection status"),
+            BotCommand("help", "Show help and examples"),
         ]
         await self.app.bot.set_my_commands(commands)
 
@@ -122,16 +122,16 @@ class TelegramDxBot:
             "Te avisa en tiempo real cuando tu nodo (IGate o Digipeater — de cualquier marca o software) "
             "recibe por <b>RF</b> una estación lejana.\n\n"
             "<b>Comandos principales:</b>\n"
-            "• <code>/seguir LU4HNE-10 100</code> — Avisa estaciones RF a más de 100 km\n"
-            "• <code>/seguir LU9HPO-10 80 directo</code> — Solo RF directo (0 saltos de digipeater)\n"
-            "• <code>/distancia LU4HNE-10 150</code> — Cambia el umbral en km\n"
-            "• <code>/modo LU4HNE-10 directo</code> (o <code>todos</code>) — Solo directo o incluir digis\n"
-            "• <code>/silencio LU4HNE-10 30</code> — Minutos mínimos entre alertas de la misma estación\n"
+            "• <code>/follow LU4HNE-10 100</code> — Avisa estaciones RF a más de 100 km\n"
+            "• <code>/follow LU9HPO-10 80 direct</code> — Solo RF directo (0 saltos de digipeater)\n"
+            "• <code>/distance LU4HNE-10 150</code> — Cambia el umbral en km\n"
+            "• <code>/mode LU4HNE-10 direct</code> (o <code>all</code>) — Solo directo o incluir digis\n"
+            "• <code>/cooldown LU4HNE-10 30</code> — Minutos mínimos entre alertas de la misma estación\n"
             "• <code>/qth LU4HNE-10 -31.4201 -64.1888</code> — Fijar QTH manual si el nodo no baliza\n"
-            "• <code>/misnodos</code> — Listar nodos activos en este chat\n"
+            "• <code>/nodes</code> — Listar nodos activos en este chat\n"
             "• <code>/top 24</code> — Ranking de estaciones más lejanas (últimas 24 h)\n"
-            "• <code>/dejar LU4HNE-10</code> — Quitar un nodo\n"
-            "• <code>/estado</code> — Estado del servidor APRS-IS\n\n"
+            "• <code>/unfollow LU4HNE-10</code> — Quitar un nodo\n"
+            "• <code>/status</code> — Estado del servidor APRS-IS\n\n"
             "💡 <i>Funciona tanto en chat privado como agregado a un grupo de Telegram.</i>"
         )
         await update.message.reply_text(msg, parse_mode=ParseMode.HTML)
@@ -142,8 +142,8 @@ class TelegramDxBot:
         args = context.args or []
         if len(args) < 1:
             await update.message.reply_text(
-                "Uso: <code>/seguir NODO [KM] [directo]</code>\n"
-                "Ejemplo: <code>/seguir LU4HNE-10 100</code> o <code>/seguir LU9HPO-10 80 directo</code>",
+                "Uso: <code>/follow NODE [KM] [direct]</code>\n"
+                "Ejemplo: <code>/follow LU4HNE-10 100</code> o <code>/follow LU9HPO-10 80 direct</code>",
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -208,7 +208,7 @@ class TelegramDxBot:
             return
         args = context.args or []
         if len(args) != 1:
-            await update.message.reply_text("Uso: <code>/dejar NODO</code>", parse_mode=ParseMode.HTML)
+            await update.message.reply_text("Uso: <code>/unfollow NODE</code>", parse_mode=ParseMode.HTML)
             return
         node = normalize_callsign(args[0])
         if not node:
@@ -234,7 +234,7 @@ class TelegramDxBot:
         args = context.args or []
         if len(args) != 2:
             await update.message.reply_text(
-                "Uso: <code>/distancia NODO KM</code> (ej: <code>/distancia LU4HNE-10 150</code>)",
+                "Uso: <code>/distance NODE KM</code> (ej: <code>/distance LU4HNE-10 150</code>)",
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -251,7 +251,7 @@ class TelegramDxBot:
             )
         else:
             await update.message.reply_text(
-                f"ℹ️ Primero agregá el nodo con <code>/seguir {node} {dist:.0f}</code>.",
+                f"ℹ️ Primero agregá el nodo con <code>/follow {node} {dist:.0f}</code>.",
                 parse_mode=ParseMode.HTML,
             )
 
@@ -259,9 +259,9 @@ class TelegramDxBot:
         if not update.message or not update.effective_chat:
             return
         args = context.args or []
-        if len(args) != 2 or args[1].lower() not in ("directo", "todos"):
+        if len(args) != 2 or args[1].lower() not in ("direct", "all", "directo", "todos"):
             await update.message.reply_text(
-                "Uso: <code>/modo NODO directo</code> o <code>/modo NODO todos</code>",
+                "Uso: <code>/mode NODE direct</code> o <code>/mode NODE all</code>",
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -269,7 +269,7 @@ class TelegramDxBot:
         if not node:
             await update.message.reply_text("⚠️ Indicativo inválido.")
             return
-        direct_only = args[1].lower() == "directo"
+        direct_only = args[1].lower() in ("direct", "directo")
         if self.db.update_direct_only(update.effective_chat.id, node, direct_only):
             lbl = "Solo RF directo (0 saltos)" if direct_only else "Todo RF (directo + digipeaters)"
             await update.message.reply_text(
@@ -278,7 +278,7 @@ class TelegramDxBot:
             )
         else:
             await update.message.reply_text(
-                f"ℹ️ Este chat no sigue a <code>{node}</code>. Usá <code>/seguir {node}</code>.",
+                f"ℹ️ Este chat no sigue a <code>{node}</code>. Usá <code>/follow {node}</code>.",
                 parse_mode=ParseMode.HTML,
             )
 
@@ -288,7 +288,7 @@ class TelegramDxBot:
         args = context.args or []
         if len(args) != 2:
             await update.message.reply_text(
-                "Uso: <code>/silencio NODO MINUTOS</code> (ej: <code>/silencio LU4HNE-10 60</code>)",
+                "Uso: <code>/cooldown NODE MINUTES</code> (ej: <code>/cooldown LU4HNE-10 60</code>)",
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -342,7 +342,7 @@ class TelegramDxBot:
         if not subs:
             await update.message.reply_text(
                 "📭 Todavía no seguís ningún nodo en este chat.\n"
-                "Probá con: <code>/seguir LU4HNE-10 100</code>",
+                "Probá con: <code>/follow LU4HNE-10 100</code>",
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -370,7 +370,7 @@ class TelegramDxBot:
 
         subs = self.db.get_chat_subscriptions(update.effective_chat.id)
         if not subs:
-            await update.message.reply_text("📭 Agregá al menos un nodo primero con <code>/seguir</code>.", parse_mode=ParseMode.HTML)
+            await update.message.reply_text("📭 Agregá al menos un nodo primero con <code>/follow</code>.", parse_mode=ParseMode.HTML)
             return
 
         records = self.db.get_top_dx([s.node_call for s in subs], hours=hours, limit=10)

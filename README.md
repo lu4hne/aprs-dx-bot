@@ -24,17 +24,19 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 
 | Comando | Descripción |
 |---|---|
-| `/seguir LU4HNE-10 100` | Avisa cuando `LU4HNE-10` escuche por RF estaciones a `>= 100 km` |
-| `/seguir LU9HPO-10 80 directo` | Avisa solo si entró **directo por RF** (0 saltos de digipeater) |
-| `/distancia LU4HNE-10 150` | Cambia el umbral mínimo de distancia (en km) |
-| `/modo LU4HNE-10 directo` | Alterna entre `directo` (0 saltos) y `todos` (incluye digis) |
-| `/silencio LU4HNE-10 30` | Enfriamiento anti-spam en minutos por estación (1 a 1440) |
+| `/follow LU4HNE-10 100` | Avisa cuando `LU4HNE-10` escuche por RF estaciones a `>= 100 km` |
+| `/follow LU9HPO-10 80 direct` | Avisa solo si entró **directo por RF** (0 saltos de digipeater) |
+| `/distance LU4HNE-10 150` | Cambia el umbral mínimo de distancia (en km) |
+| `/mode LU4HNE-10 direct` | Alterna entre `direct` (0 saltos) y `all` (incluye digis) |
+| `/cooldown LU4HNE-10 30` | Enfriamiento anti-spam en minutos por estación (1 a 1440) |
 | `/qth LU4HNE-10 -31.4201 -64.1888` | Fija coordenadas manuales del nodo (opcional si el nodo ya baliza) |
-| `/misnodos` | Muestra todos los nodos monitoreados en el chat actual |
+| `/nodes` | Muestra todos los nodos monitoreados en el chat actual |
 | `/top [horas]` | Ranking de las estaciones RF más lejanas (ej: `/top 24` o `/top 168`) |
-| `/dejar LU4HNE-10` | Deja de monitorear un nodo |
-| `/estado` | Estado de conexión a APRS-IS y estadísticas del bot |
-| `/ayuda` | Muestra ayuda rápida y ejemplos |
+| `/unfollow LU4HNE-10` | Deja de monitorear un nodo |
+| `/status` | Estado de conexión a APRS-IS y estadísticas del bot |
+| `/help` | Muestra ayuda rápida y ejemplos |
+
+*(Los alias en español `/seguir`, `/dejar`, `/distancia`, `/modo`, `/silencio`, `/misnodos`, `/estado` y `/ayuda` también siguen funcionando.)*
 
 ---
 
@@ -44,7 +46,7 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 1. Abrí Telegram y buscá **`@BotFather`**.
 2. Enviá `/newbot`, elegí un nombre (ej. `APRS DX Alertas`) y un usuario terminado en `bot` (ej. `aprs_dx_lu_bot`).
 3. Copiá el **token** que te entrega `@BotFather`.
-4. *(Opcional para usar en grupos)*: en `@BotFather`, ejecutá `/setprivacy` → elegí tu bot → `Enable` (con privacidad activada el bot igual recibe todos los comandos `/seguir`, `/top`, etc. sin leer el resto de la charla del grupo).
+4. *(Opcional para usar en grupos)*: en `@BotFather`, ejecutá `/setprivacy` → elegí tu bot → `Enable` (con privacidad activada el bot igual recibe todos los comandos `/follow`, `/top`, etc. sin leer el resto de la charla del grupo).
 
 ### 2. Configurar y levantar con Docker Compose
 
