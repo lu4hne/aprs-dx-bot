@@ -6,6 +6,9 @@ services:
     env_file:
       - .env
     volumes:
-      - ./data:/app/data
+      - aprs_dx_data:/app/data
     environment:
       - DB_PATH=/app/data/aprs_dx.db
+
+volumes:
+  aprs_dx_data:

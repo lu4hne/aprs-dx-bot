@@ -64,7 +64,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-La base de datos SQLite se guarda de forma persistente en `./data/aprs_dx.db`.
+La base de datos SQLite se guarda de forma persistente en el volumen Docker `aprs_dx_data` (`/app/data/aprs_dx.db`).
 
 ---
 
