@@ -16,6 +16,8 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 - **Anti-spam configurable (*cooldown*):** evita alertas repetidas de la misma estación cada pocos minutos, salvo que se aleje significativamente.
 - **Detección de satélites (ARISS / RS0ISS):** etiqueta contactos satelitales con 🛰️ y no los descarta por el filtro terrestre de GPS corrupto.
 - **Ranking `/top`:** muestra las estaciones RF más lejanas escuchadas en las últimas 24 h (o el período elegido).
+- **Bilingüe automático (English / Español):** detecta el idioma del usuario de Telegram en el primer uso y permite cambiarlo por chat o grupo con `/lang en` o `/lang es`.
+- **Escala a miles de nodos:** usa filtro quirúrgico `e/` `d/` `b/` hasta 20 nodos y cambia automáticamente a `t/p` si la comunidad suma más nodos en paralelo.
 - **Ultraliviano:** 1 solo contenedor Docker (< 50 MB RAM, sin abrir puertos entrantes en tu servidor).
 
 ---
@@ -33,6 +35,7 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 | `/nodes` | Muestra todos los nodos monitoreados en el chat actual |
 | `/top [horas]` | Ranking de las estaciones RF más lejanas (ej: `/top 24` o `/top 168`) |
 | `/unfollow LU4HNE-10` | Deja de monitorear un nodo |
+| `/lang en` / `/lang es` | Cambia el idioma del chat o grupo (English / Español) |
 | `/status` | Estado de conexión a APRS-IS y estadísticas del bot |
 | `/help` | Muestra ayuda rápida y ejemplos |
 

@@ -39,6 +39,38 @@ def test_build_aprs_is_filter():
     flt = build_aprs_is_filter({"LU9HPO-10", "LU4HNE-10"})
     assert flt == "e/LU4HNE-10/LU9HPO-10 d/LU4HNE-10/LU9HPO-10 b/LU4HNE-10/LU9HPO-10"
     assert build_aprs_is_filter(set()) == ""
+    # Con más de 20 nodos únicos escala automáticamente a 't/p'
+    many_nodes = {f"LU{i}AA-10" for i in range(25)}
+    assert build_aprs_is_filter(many_nodes) == "t/p"
+
+
+def test_bilingual_compass_and_alert():
+    assert compass_label(225.0, lang="es") == "SO"
+    assert compass_label(225.0, lang="en") == "SW"
+    assert compass_label(270.0, lang="es") == "O"
+    assert compass_label(270.0, lang="en") == "W"
+
+    alert = DxAlertPayload(
+        chat_id=1,
+        node_call="LU4HNE-10",
+        station_call="CX1ABC-9",
+        station_lat=-34.9,
+        station_lon=-56.2,
+        distance_km=187.4,
+        bearing_deg=225.0,
+        compass="SW",
+        role="IGATE",
+        is_direct=True,
+        is_satellite=False,
+        via_digis=(),
+        comment="Test DX",
+        pkt_format="uncompressed",
+        raw_line="",
+    )
+    msg_en = format_dx_alert(alert, lang="en")
+    msg_es = format_dx_alert(alert, lang="es")
+    assert "DIRECT RF (0 hops)" in msg_en and "(SW)" in msg_en
+    assert "DIRECTO RF (0 saltos)" in msg_es and "(SO)" in msg_es
 
 
 def test_parse_direct_rf_igate_packet():
@@ -126,12 +158,17 @@ def test_end_to_end_alert_and_cooldown():
                 )
                 assert len(received) == 3
                 assert {a.chat_id for a in received[1:]} == {1001, 2002}
-                html_msg = format_dx_alert(received[-1])
+                html_msg = format_dx_alert(received[-1], lang="es")
                 assert "DIRECTO RF (0 saltos)" in html_msg
                 assert "LU5TRP-7" in html_msg
 
             asyncio.run(scenario())
             top = db.get_top_dx(["LU4HNE-10"], hours=24)
             assert len(top) == 2
+            assert db.get_chat_lang(1001) is None
+            db.set_chat_lang(1001, "es")
+            assert db.get_chat_lang(1001) == "es"
+            db.set_chat_lang(1001, "en")
+            assert db.get_chat_lang(1001) == "en"
         finally:
             db.close()

@@ -2,11 +2,18 @@ import math
 
 EARTH_RADIUS_KM = 6371.0088
 
-_COMPASS_16 = (
+_COMPASS_16_ES = (
     "N", "NNE", "NE", "ENE",
     "E", "ESE", "SE", "SSE",
     "S", "SSO", "SO", "OSO",
     "O", "ONO", "NO", "NNO",
+)
+
+_COMPASS_16_EN = (
+    "N", "NNE", "NE", "ENE",
+    "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW",
+    "W", "WNW", "NW", "NNW",
 )
 
 
@@ -48,7 +55,8 @@ def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return (deg + 360.0) % 360.0
 
 
-def compass_label(degrees: float) -> str:
-    """Convierte un azimut en grados a rosa de los vientos de 16 puntos (español)."""
+def compass_label(degrees: float, lang: str = "es") -> str:
+    """Convierte un azimut en grados a rosa de los vientos de 16 puntos (ES/EN)."""
     idx = int(((degrees % 360.0) + 11.25) // 22.5) % 16
-    return _COMPASS_16[idx]
+    table = _COMPASS_16_ES if lang == "es" else _COMPASS_16_EN
+    return table[idx]

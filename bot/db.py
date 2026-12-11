@@ -92,12 +92,45 @@ class Database:
 
             CREATE INDEX IF NOT EXISTS idx_dx_history_node_time
                 ON dx_history (node_call, heard_at DESC);
+
+            CREATE TABLE IF NOT EXISTS chat_settings (
+                chat_id    INTEGER PRIMARY KEY,
+                lang       TEXT    NOT NULL DEFAULT 'en',
+                updated_at INTEGER NOT NULL
+            );
             """
         )
         self._conn.commit()
 
     def close(self) -> None:
         self._conn.close()
+
+    # --- Idioma por chat ---
+
+    def get_chat_lang(self, chat_id: int) -> Optional[str]:
+        r = self._conn.execute(
+            "SELECT lang FROM chat_settings WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchone()
+        if not r:
+            return None
+        val = str(r["lang"]).lower()
+        return val if val in ("en", "es") else None
+
+    def set_chat_lang(self, chat_id: int, lang: str) -> None:
+        clean = "es" if lang.lower().startswith("es") else "en"
+        now = int(time.time())
+        self._conn.execute(
+            """
+            INSERT INTO chat_settings (chat_id, lang, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                lang       = excluded.lang,
+                updated_at = excluded.updated_at
+            """,
+            (chat_id, clean, now),
+        )
+        self._conn.commit()
 
     # --- Suscripciones ---
 

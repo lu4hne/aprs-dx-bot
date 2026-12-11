@@ -225,15 +225,21 @@ def parse_tnc2_line(raw_line: str, monitored_nodes: Set[str]) -> Optional[Parsed
     )
 
 
-def build_aprs_is_filter(monitored_nodes: Set[str], chunk_size: int = 15) -> str:
+def build_aprs_is_filter(
+    monitored_nodes: Set[str],
+    chunk_size: int = 15,
+    max_explicit_nodes: int = 20,
+) -> str:
     """
     Genera una cadena de filtro APRS-IS optimizada para los nodos monitoreados:
-    - e/<nodos>: paquetes inyectados desde RF por esos IGates
-    - d/<nodos>: paquetes repetidos por esos Digipeaters
-    - b/<nodos>: balizas propias de esos nodos (para auto-aprender su QTH)
+    - Hasta 20 nodos: filtro explícito ultra-liviano e/<nodos> d/<nodos> b/<nodos>
+    - Más de 20 nodos: cambia automáticamente a 't/p' (solo paquetes de posición)
+      para no exceder el límite de longitud del filtro de APRS-IS y escalar a miles de nodos.
     """
     if not monitored_nodes:
         return ""
+    if len(monitored_nodes) > max_explicit_nodes:
+        return "t/p"
     sorted_nodes = sorted(monitored_nodes)
     clauses: List[str] = []
     for i in range(0, len(sorted_nodes), chunk_size):
