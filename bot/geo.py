@@ -1,6 +1,7 @@
 import math
 
 EARTH_RADIUS_KM = 6371.0088
+KM_PER_MILE = 1.609344
 
 _COMPASS_16_ES = (
     "N", "NNE", "NE", "ENE",
@@ -60,3 +61,17 @@ def compass_label(degrees: float, lang: str = "es") -> str:
     idx = int(((degrees % 360.0) + 11.25) // 22.5) % 16
     table = _COMPASS_16_ES if lang == "es" else _COMPASS_16_EN
     return table[idx]
+
+
+def km_to_miles(km: float) -> float:
+    return km / KM_PER_MILE
+
+
+def miles_to_km(miles: float) -> float:
+    return miles * KM_PER_MILE
+
+
+def format_distance(km: float, units: str = "km", decimals: int = 1) -> str:
+    if units == "mi":
+        return f"{km_to_miles(km):.{decimals}f} mi"
+    return f"{km:.{decimals}f} km"

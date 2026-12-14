@@ -16,7 +16,7 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 - **Anti-spam configurable (*cooldown*):** evita alertas repetidas de la misma estación cada pocos minutos, salvo que se aleje significativamente.
 - **Detección de satélites (ARISS / RS0ISS):** etiqueta contactos satelitales con 🛰️ y no los descarta por el filtro terrestre de GPS corrupto.
 - **Ranking `/top`:** muestra las estaciones RF más lejanas escuchadas en las últimas 24 h (o el período elegido).
-- **Bilingüe automático (English / Español):** detecta el idioma del usuario de Telegram en el primer uso y permite cambiarlo por chat o grupo con `/lang en` o `/lang es`.
+- **Bilingüe y multi-unidad (EN/ES + km/mi):** detecta el idioma del usuario de Telegram en el primer uso y permite elegir por chat/grupo idioma (`/lang en|es`) y unidades de distancia (`/units km|mi`).
 - **Escala a miles de nodos:** usa filtro quirúrgico `e/` `d/` `b/` hasta 20 nodos y cambia automáticamente a `t/p` si la comunidad suma más nodos en paralelo.
 - **Ultraliviano:** 1 solo contenedor Docker (< 50 MB RAM, sin abrir puertos entrantes en tu servidor).
 
@@ -28,7 +28,8 @@ Funciona tanto en **chats privados** como en **grupos de Telegram**, para usuari
 |---|---|
 | `/follow LU4HNE-10 100` | Avisa cuando `LU4HNE-10` escuche por RF estaciones a `>= 100 km` |
 | `/follow LU9HPO-10 80 direct` | Avisa solo si entró **directo por RF** (0 saltos de digipeater) |
-| `/distance LU4HNE-10 150` | Cambia el umbral mínimo de distancia (en km) |
+| `/distance LU4HNE-10 150` | Cambia el umbral mínimo (acepta sufijos `km` o `mi`, ej. `100mi`) |
+| `/units km` / `/units mi` | Cambia las unidades de distancia entre kilómetros (`km`) y millas (`mi`) |
 | `/mode LU4HNE-10 direct` | Alterna entre `direct` (0 saltos) y `all` (incluye digis) |
 | `/cooldown LU4HNE-10 30` | Enfriamiento anti-spam en minutos por estación (1 a 1440) |
 | `/qth LU4HNE-10 -31.4201 -64.1888` | Fija coordenadas manuales del nodo (opcional si el nodo ya baliza) |

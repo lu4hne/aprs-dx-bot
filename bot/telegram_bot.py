@@ -14,7 +14,7 @@ from .aprs_client import AprsIsClient, DxAlertPayload
 from .aprs_parser import normalize_callsign
 from .config import Settings
 from .db import Database
-from .geo import compass_label, is_valid_coords
+from .geo import compass_label, format_distance, is_valid_coords, miles_to_km
 from .i18n import normalize_lang, tr
 
 logger = logging.getLogger(__name__)
@@ -27,12 +27,42 @@ def _parse_float_arg(raw: str) -> Optional[float]:
         return None
 
 
-def format_dx_alert(alert: DxAlertPayload, lang: str = "en") -> str:
+def _parse_distance_to_km(raw: str, default_units: str) -> Optional[float]:
+    """
+    Convierte una distancia ingresada por el usuario a kilómetros.
+    Soporta sufijos explícitos ('100mi', '150km') o usa la unidad configurada del chat.
+    """
+    s = raw.strip().lower().replace(",", ".")
+    unit = default_units
+    if s.endswith("km"):
+        unit = "km"
+        s = s[:-2].strip()
+    elif s.endswith("mi"):
+        unit = "mi"
+        s = s[:-2].strip()
+    elif s.endswith("miles"):
+        unit = "mi"
+        s = s[:-5].strip()
+    elif s.endswith("millas"):
+        unit = "mi"
+        s = s[:-6].strip()
+
+    val = _parse_float_arg(s)
+    if val is None:
+        return None
+    km = miles_to_km(val) if unit == "mi" else val
+    if km < 1.0 or km > 5000.0:
+        return None
+    return km
+
+
+def format_dx_alert(alert: DxAlertPayload, lang: str = "en", units: str = "km") -> str:
     node = html.escape(alert.node_call)
     station = html.escape(alert.station_call)
     header_icon = "🛰️" if alert.is_satellite else "📡"
     dx_type = tr(lang, "alert_sat") if alert.is_satellite else tr(lang, "alert_dx")
     comp = compass_label(alert.bearing_deg, lang=lang)
+    dist_txt = format_distance(alert.distance_km, units=units, decimals=1)
 
     if alert.is_direct:
         rx_text = tr(lang, "alert_rx_direct")
@@ -47,7 +77,7 @@ def format_dx_alert(alert: DxAlertPayload, lang: str = "en") -> str:
         f"{header_icon} <b>{dx_type} {tr(lang, 'alert_on')} <code>{node}</code></b> ({role_label})",
         f"📻 <b>{tr(lang, 'alert_station')}:</b> <code>{station}</code>",
         (
-            f"📏 <b>{tr(lang, 'alert_distance')}:</b> <b>{alert.distance_km:.1f} km</b> — "
+            f"📏 <b>{tr(lang, 'alert_distance')}:</b> <b>{dist_txt}</b> — "
             f"{tr(lang, 'alert_bearing')}: <b>{alert.bearing_deg:.0f}° ({comp})</b>"
         ),
         f"🛣️ <b>{tr(lang, 'alert_reception')}:</b> {rx_text}",
@@ -99,6 +129,7 @@ class TelegramDxBot:
         self.app.add_handler(CommandHandler("qth", self.cmd_qth))
         self.app.add_handler(CommandHandler(["nodes", "misnodos"], self.cmd_list))
         self.app.add_handler(CommandHandler("top", self.cmd_top))
+        self.app.add_handler(CommandHandler(["units", "unit", "unidades"], self.cmd_units))
         self.app.add_handler(CommandHandler(["lang", "idioma"], self.cmd_lang))
         self.app.add_handler(CommandHandler(["status", "estado"], self.cmd_status))
 
@@ -106,7 +137,8 @@ class TelegramDxBot:
         commands = [
             BotCommand("follow", "Follow an RF node: /follow LU4HNE-10 100 [direct]"),
             BotCommand("nodes", "List monitored nodes in this chat"),
-            BotCommand("distance", "Set min km: /distance LU4HNE-10 150"),
+            BotCommand("distance", "Set min distance: /distance LU4HNE-10 150"),
+            BotCommand("units", "Set distance units: /units km | /units mi"),
             BotCommand("mode", "Set RF filter: /mode LU4HNE-10 direct|all"),
             BotCommand("cooldown", "Set anti-spam cooldown (min)"),
             BotCommand("qth", "Set manual node coordinates"),
@@ -120,7 +152,8 @@ class TelegramDxBot:
 
     async def send_dx_alert(self, alert: DxAlertPayload) -> None:
         lang = self.db.get_chat_lang(alert.chat_id) or "en"
-        text = format_dx_alert(alert, lang=lang)
+        units = self.db.get_chat_units(alert.chat_id)
+        text = format_dx_alert(alert, lang=lang, units=units)
         try:
             await self.app.bot.send_message(
                 chat_id=alert.chat_id,
@@ -153,10 +186,46 @@ class TelegramDxBot:
         self.db.set_chat_lang(update.effective_chat.id, new_lang)
         await update.message.reply_text(tr(new_lang, "lang_set"), parse_mode=ParseMode.HTML)
 
+    async def cmd_units(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.message or not update.effective_chat:
+            return
+        lang = self._resolve_lang(update)
+        args = context.args or []
+        if len(args) != 1:
+            cur = self.db.get_chat_units(update.effective_chat.id)
+            unit_name = tr(lang, "unit_mi" if cur == "mi" else "unit_km")
+            await update.message.reply_text(
+                tr(lang, "units_usage", unit_name=unit_name),
+                parse_mode=ParseMode.HTML,
+            )
+            return
+
+        raw = args[0].strip().lower()
+        if raw in ("km", "kms", "kilometers", "kilometros", "kilómetros", "metric"):
+            new_units = "km"
+        elif raw in ("mi", "mile", "miles", "milla", "millas", "imperial"):
+            new_units = "mi"
+        else:
+            cur = self.db.get_chat_units(update.effective_chat.id)
+            unit_name = tr(lang, "unit_mi" if cur == "mi" else "unit_km")
+            await update.message.reply_text(
+                tr(lang, "units_usage", unit_name=unit_name),
+                parse_mode=ParseMode.HTML,
+            )
+            return
+
+        self.db.set_chat_units(update.effective_chat.id, new_units)
+        unit_name = tr(lang, "unit_mi" if new_units == "mi" else "unit_km")
+        await update.message.reply_text(
+            tr(lang, "units_set", unit_name=unit_name),
+            parse_mode=ParseMode.HTML,
+        )
+
     async def cmd_follow(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not update.message or not update.effective_chat:
             return
         lang = self._resolve_lang(update)
+        units = self.db.get_chat_units(update.effective_chat.id)
         args = context.args or []
         if len(args) < 1:
             await update.message.reply_text(tr(lang, "follow_usage"), parse_mode=ParseMode.HTML)
@@ -177,11 +246,11 @@ class TelegramDxBot:
             elif low in ("all", "todos", "digi"):
                 direct_only = False
             else:
-                val = _parse_float_arg(extra)
-                if val is None or val < 1.0 or val > 5000.0:
+                val_km = _parse_distance_to_km(extra, units)
+                if val_km is None:
                     await update.message.reply_text(tr(lang, "invalid_dist"), parse_mode=ParseMode.HTML)
                     return
-                dist_km = val
+                dist_km = val_km
 
         self.db.upsert_subscription(
             chat_id=update.effective_chat.id,
@@ -204,7 +273,7 @@ class TelegramDxBot:
                 lang,
                 "follow_ok",
                 node=node,
-                dist=dist_km,
+                dist_str=format_distance(dist_km, units=units, decimals=0),
                 mode=modo_str,
                 cooldown=self.settings.default_cooldown_min,
                 qth=qth_str,
@@ -234,24 +303,25 @@ class TelegramDxBot:
         if not update.message or not update.effective_chat:
             return
         lang = self._resolve_lang(update)
+        units = self.db.get_chat_units(update.effective_chat.id)
         args = context.args or []
         if len(args) != 2:
             await update.message.reply_text(tr(lang, "distance_usage"), parse_mode=ParseMode.HTML)
             return
         node = normalize_callsign(args[0])
-        dist = _parse_float_arg(args[1])
-        if not node or dist is None or dist < 1.0 or dist > 5000.0:
+        dist_km = _parse_distance_to_km(args[1], units)
+        if not node or dist_km is None:
             await update.message.reply_text(tr(lang, "invalid_call_dist"))
             return
 
-        if self.db.update_distance(update.effective_chat.id, node, dist):
+        if self.db.update_distance(update.effective_chat.id, node, dist_km):
             await update.message.reply_text(
-                tr(lang, "distance_ok", node=node, dist=dist),
+                tr(lang, "distance_ok", node=node, dist_str=format_distance(dist_km, units=units, decimals=0)),
                 parse_mode=ParseMode.HTML,
             )
         else:
             await update.message.reply_text(
-                tr(lang, "not_following_add", node=node, dist=dist),
+                tr(lang, "not_following_add", node=node, dist_arg=html.escape(args[1])),
                 parse_mode=ParseMode.HTML,
             )
 
@@ -329,6 +399,7 @@ class TelegramDxBot:
         if not update.message or not update.effective_chat:
             return
         lang = self._resolve_lang(update)
+        units = self.db.get_chat_units(update.effective_chat.id)
         subs = self.db.get_chat_subscriptions(update.effective_chat.id)
         if not subs:
             await update.message.reply_text(tr(lang, "nodes_empty"), parse_mode=ParseMode.HTML)
@@ -339,8 +410,9 @@ class TelegramDxBot:
             pos = self.db.get_node_position(s.node_call)
             qth_txt = f"{pos.lat:.3f}, {pos.lon:.3f} ({pos.source})" if pos else tr(lang, "no_qth_yet")
             modo = tr(lang, "mode_direct_short") if s.direct_only else tr(lang, "mode_all_short")
+            dist_txt = format_distance(s.min_distance_km, units=units, decimals=0)
             lines.append(
-                f"• <b><code>{s.node_call}</code></b> — ≥ <b>{s.min_distance_km:.0f} km</b> | "
+                f"• <b><code>{s.node_call}</code></b> — ≥ <b>{dist_txt}</b> | "
                 f"{modo} | {s.cooldown_min}m\n"
                 f"  <i>QTH: {qth_txt}</i>"
             )
@@ -350,6 +422,7 @@ class TelegramDxBot:
         if not update.message or not update.effective_chat:
             return
         lang = self._resolve_lang(update)
+        units = self.db.get_chat_units(update.effective_chat.id)
         hours = 24
         if context.args:
             val = _parse_float_arg(context.args[0])
@@ -364,7 +437,7 @@ class TelegramDxBot:
         records = self.db.get_top_dx([s.node_call for s in subs], hours=hours, limit=10)
         if not records:
             await update.message.reply_text(
-                tr(lang, "top_empty", hours=hours),
+                tr(lang, "top_empty", hours=hours, min_str=format_distance(10.0, units=units, decimals=0)),
                 parse_mode=ParseMode.HTML,
             )
             return
@@ -373,9 +446,10 @@ class TelegramDxBot:
         for i, rec in enumerate(records, start=1):
             icon = "🛰️" if rec.is_satellite else ("📡" if rec.is_direct else "🔁")
             comp = compass_label(rec.bearing_deg, lang=lang)
+            dist_txt = format_distance(rec.distance_km, units=units, decimals=1)
             lines.append(
                 f"{i}. {icon} <code>{html.escape(rec.station_call)}</code> → "
-                f"<b>{rec.distance_km:.1f} km</b> ({rec.bearing_deg:.0f}° {comp}) "
+                f"<b>{dist_txt}</b> ({rec.bearing_deg:.0f}° {comp}) "
                 f"{tr(lang, 'top_on')} <code>{html.escape(rec.node_call)}</code>"
             )
         await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)

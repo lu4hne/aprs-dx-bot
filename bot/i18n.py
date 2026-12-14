@@ -9,9 +9,10 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "Real-time alerts when your APRS node (IGate or Digipeater — any hardware or software) "
             "hears a distant station over <b>RF</b>.\n\n"
             "<b>Main commands:</b>\n"
-            "• <code>/follow LU4HNE-10 100</code> — Alert on RF stations ≥ 100 km\n"
+            "• <code>/follow LU4HNE-10 100</code> — Alert on RF stations ≥ 100 km (or mi)\n"
             "• <code>/follow LU9HPO-10 80 direct</code> — Direct RF only (0 digipeater hops)\n"
-            "• <code>/distance LU4HNE-10 150</code> — Change minimum distance (km)\n"
+            "• <code>/distance LU4HNE-10 150</code> — Change minimum distance (supports <code>km</code>/<code>mi</code>)\n"
+            "• <code>/units km</code> / <code>/units mi</code> — Switch distance units (km / miles)\n"
             "• <code>/mode LU4HNE-10 direct</code> (or <code>all</code>) — Direct RF only or include digis\n"
             "• <code>/cooldown LU4HNE-10 30</code> — Anti-spam cooldown per station (minutes)\n"
             "• <code>/qth LU4HNE-10 -31.4201 -64.1888</code> — Set manual node QTH if it does not beacon\n"
@@ -23,11 +24,11 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "💡 <i>Works in private chats and Telegram groups.</i>"
         ),
         "follow_usage": (
-            "Usage: <code>/follow NODE [KM] [direct]</code>\n"
-            "Example: <code>/follow LU4HNE-10 100</code> or <code>/follow LU9HPO-10 80 direct</code>"
+            "Usage: <code>/follow NODE [DIST] [direct]</code>\n"
+            "Example: <code>/follow LU4HNE-10 100</code>, <code>/follow W1AW-10 80mi direct</code>"
         ),
         "invalid_call": "⚠️ Invalid callsign. Example: <code>LU4HNE-10</code> or <code>N0CALL-10</code>.",
-        "invalid_dist": "⚠️ Invalid distance. Enter a value between 1 and 5000 km (e.g. <code>100</code>).",
+        "invalid_dist": "⚠️ Invalid distance. Enter a value between 1 and 5000 km (or 1 to 3100 mi).",
         "mode_direct": "Direct RF only (0 hops)",
         "mode_all": "All RF (direct + digipeaters)",
         "mode_direct_short": "Direct",
@@ -39,7 +40,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         ),
         "follow_ok": (
             "✅ Following <b><code>{node}</code></b>\n"
-            "📏 Threshold: <b>&gt;= {dist:.0f} km</b>\n"
+            "📏 Threshold: <b>&gt;= {dist_str}</b>\n"
             "🛣️ Mode: <b>{mode}</b>\n"
             "🔕 Cooldown: <b>{cooldown} min</b>\n"
             "{qth}"
@@ -47,10 +48,10 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         "unfollow_usage": "Usage: <code>/unfollow NODE</code>",
         "unfollow_ok": "🗑️ Stopped receiving alerts for <code>{node}</code>.",
         "unfollow_missing": "ℹ️ This chat was not following <code>{node}</code>.",
-        "distance_usage": "Usage: <code>/distance NODE KM</code> (e.g. <code>/distance LU4HNE-10 150</code>)",
-        "invalid_call_dist": "⚠️ Check the callsign and distance (1 to 5000 km).",
-        "distance_ok": "✅ Minimum distance for <code>{node}</code> updated to <b>{dist:.0f} km</b>.",
-        "not_following_add": "ℹ️ Follow the node first with <code>/follow {node} {dist:.0f}</code>.",
+        "distance_usage": "Usage: <code>/distance NODE VALUE</code> (e.g. <code>/distance LU4HNE-10 150</code> or <code>100mi</code>)",
+        "invalid_call_dist": "⚠️ Check the callsign and distance (1 to 5000 km / 1 to 3100 mi).",
+        "distance_ok": "✅ Minimum distance for <code>{node}</code> updated to <b>{dist_str}</b>.",
+        "not_following_add": "ℹ️ Follow the node first with <code>/follow {node} {dist_arg}</code>.",
         "mode_usage": "Usage: <code>/mode NODE direct</code> or <code>/mode NODE all</code>",
         "mode_ok": "✅ Mode for <code>{node}</code> changed to: <b>{mode}</b>.",
         "not_following_simple": "ℹ️ This chat is not following <code>{node}</code>. Use <code>/follow {node}</code>.",
@@ -70,7 +71,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         "nodes_header": "📋 <b>Monitored nodes in this chat:</b>\n",
         "no_qth_yet": "no QTH yet",
         "top_need_node": "📭 Follow at least one node first with <code>/follow</code>.",
-        "top_empty": "📡 No RF DX records (&gt;10 km) in the last {hours} h for your nodes.",
+        "top_empty": "📡 No RF DX records (&gt;{min_str}) in the last {hours} h for your nodes.",
         "top_header": "🏆 <b>Top RF DX (last {hours} h):</b>\n",
         "top_on": "on",
         "status_connected": "🟢 Connected ({mins} min)",
@@ -87,6 +88,13 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "Use <code>/lang en</code> for English or <code>/lang es</code> for Español."
         ),
         "lang_set": "🌐 Language set to <b>English</b>.",
+        "units_usage": (
+            "📏 Current units: <b>{unit_name}</b>\n"
+            "Use <code>/units km</code> for Kilometers or <code>/units mi</code> for Miles."
+        ),
+        "units_set": "📏 Distance units set to <b>{unit_name}</b>.",
+        "unit_km": "Kilometers (km)",
+        "unit_mi": "Miles (mi)",
         "alert_sat": "SATELLITE RF",
         "alert_dx": "RF DX",
         "alert_on": "on",
@@ -105,9 +113,10 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "Te avisa en tiempo real cuando tu nodo (IGate o Digipeater — de cualquier marca o software) "
             "recibe por <b>RF</b> una estación lejana.\n\n"
             "<b>Comandos principales:</b>\n"
-            "• <code>/follow LU4HNE-10 100</code> — Avisa estaciones RF a más de 100 km\n"
+            "• <code>/follow LU4HNE-10 100</code> — Avisa estaciones RF a más de 100 km (o millas)\n"
             "• <code>/follow LU9HPO-10 80 direct</code> — Solo RF directo (0 saltos de digipeater)\n"
-            "• <code>/distance LU4HNE-10 150</code> — Cambia el umbral en km\n"
+            "• <code>/distance LU4HNE-10 150</code> — Cambia el umbral (acepta <code>km</code>/<code>mi</code>)\n"
+            "• <code>/units km</code> / <code>/units mi</code> — Cambiar unidades (kilómetros / millas)\n"
             "• <code>/mode LU4HNE-10 direct</code> (o <code>all</code>) — Solo directo o incluir digis\n"
             "• <code>/cooldown LU4HNE-10 30</code> — Minutos mínimos entre alertas de la misma estación\n"
             "• <code>/qth LU4HNE-10 -31.4201 -64.1888</code> — Fijar QTH manual si el nodo no baliza\n"
@@ -119,11 +128,11 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "💡 <i>Funciona tanto en chat privado como agregado a un grupo de Telegram.</i>"
         ),
         "follow_usage": (
-            "Uso: <code>/follow NODE [KM] [direct]</code>\n"
-            "Ejemplo: <code>/follow LU4HNE-10 100</code> o <code>/follow LU9HPO-10 80 direct</code>"
+            "Uso: <code>/follow NODE [DIST] [direct]</code>\n"
+            "Ejemplo: <code>/follow LU4HNE-10 100</code> o <code>/follow LU9HPO-10 80mi direct</code>"
         ),
         "invalid_call": "⚠️ Indicativo inválido. Ejemplo válido: <code>LU4HNE-10</code> o <code>LU9HPO-10</code>.",
-        "invalid_dist": "⚠️ Distancia inválida. Indicá un valor entre 1 y 5000 km (ej: <code>100</code>).",
+        "invalid_dist": "⚠️ Distancia inválida. Indicá entre 1 y 5000 km (o 1 a 3100 mi).",
         "mode_direct": "Solo RF directo (0 saltos)",
         "mode_all": "Todo RF (directo + digipeaters)",
         "mode_direct_short": "Directo",
@@ -135,7 +144,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         ),
         "follow_ok": (
             "✅ Siguiendo a <b><code>{node}</code></b>\n"
-            "📏 Umbral: <b>&gt;= {dist:.0f} km</b>\n"
+            "📏 Umbral: <b>&gt;= {dist_str}</b>\n"
             "🛣️ Modo: <b>{mode}</b>\n"
             "🔕 Cooldown: <b>{cooldown} min</b>\n"
             "{qth}"
@@ -143,10 +152,10 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         "unfollow_usage": "Uso: <code>/unfollow NODE</code>",
         "unfollow_ok": "🗑️ Dejaste de recibir alertas de <code>{node}</code>.",
         "unfollow_missing": "ℹ️ Este chat no estaba siguiendo a <code>{node}</code>.",
-        "distance_usage": "Uso: <code>/distance NODE KM</code> (ej: <code>/distance LU4HNE-10 150</code>)",
-        "invalid_call_dist": "⚠️ Revisá el indicativo y la distancia (1 a 5000 km).",
-        "distance_ok": "✅ Distancia mínima para <code>{node}</code> actualizada a <b>{dist:.0f} km</b>.",
-        "not_following_add": "ℹ️ Primero agregá el nodo con <code>/follow {node} {dist:.0f}</code>.",
+        "distance_usage": "Uso: <code>/distance NODE VALOR</code> (ej: <code>/distance LU4HNE-10 150</code> o <code>100mi</code>)",
+        "invalid_call_dist": "⚠️ Revisá el indicativo y la distancia (1 a 5000 km / 1 a 3100 mi).",
+        "distance_ok": "✅ Distancia mínima para <code>{node}</code> actualizada a <b>{dist_str}</b>.",
+        "not_following_add": "ℹ️ Primero agregá el nodo con <code>/follow {node} {dist_arg}</code>.",
         "mode_usage": "Uso: <code>/mode NODE direct</code> o <code>/mode NODE all</code>",
         "mode_ok": "✅ Modo de <code>{node}</code> cambiado a: <b>{mode}</b>.",
         "not_following_simple": "ℹ️ Este chat no sigue a <code>{node}</code>. Usá <code>/follow {node}</code>.",
@@ -166,7 +175,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
         "nodes_header": "📋 <b>Nodos monitoreados en este chat:</b>\n",
         "no_qth_yet": "sin QTH aún",
         "top_need_node": "📭 Agregá al menos un nodo primero con <code>/follow</code>.",
-        "top_empty": "📡 Sin registros DX RF (&gt;10 km) en las últimas {hours} h para tus nodos.",
+        "top_empty": "📡 Sin registros DX RF (&gt;{min_str}) en las últimas {hours} h para tus nodos.",
         "top_header": "🏆 <b>Top DX RF (últimas {hours} h):</b>\n",
         "top_on": "en",
         "status_connected": "🟢 Conectado ({mins} min)",
@@ -183,6 +192,13 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "Usá <code>/lang en</code> para English o <code>/lang es</code> para Español."
         ),
         "lang_set": "🌐 Idioma cambiado a <b>Español</b>.",
+        "units_usage": (
+            "📏 Unidades actuales: <b>{unit_name}</b>\n"
+            "Usá <code>/units km</code> para Kilómetros o <code>/units mi</code> para Millas."
+        ),
+        "units_set": "📏 Unidades de distancia cambiadas a <b>{unit_name}</b>.",
+        "unit_km": "Kilómetros (km)",
+        "unit_mi": "Millas (mi)",
         "alert_sat": "SATÉLITE RF",
         "alert_dx": "DX RF",
         "alert_on": "en",

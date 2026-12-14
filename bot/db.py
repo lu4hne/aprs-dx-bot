@@ -96,10 +96,15 @@ class Database:
             CREATE TABLE IF NOT EXISTS chat_settings (
                 chat_id    INTEGER PRIMARY KEY,
                 lang       TEXT    NOT NULL DEFAULT 'en',
+                units      TEXT    NOT NULL DEFAULT 'km',
                 updated_at INTEGER NOT NULL
             );
             """
         )
+        # Migración segura para bases existentes creadas antes de la columna 'units'
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(chat_settings)").fetchall()}
+        if "units" not in cols:
+            self._conn.execute("ALTER TABLE chat_settings ADD COLUMN units TEXT NOT NULL DEFAULT 'km'")
         self._conn.commit()
 
     def close(self) -> None:
@@ -122,10 +127,35 @@ class Database:
         now = int(time.time())
         self._conn.execute(
             """
-            INSERT INTO chat_settings (chat_id, lang, updated_at)
-            VALUES (?, ?, ?)
+            INSERT INTO chat_settings (chat_id, lang, units, updated_at)
+            VALUES (?, ?, 'km', ?)
             ON CONFLICT(chat_id) DO UPDATE SET
                 lang       = excluded.lang,
+                updated_at = excluded.updated_at
+            """,
+            (chat_id, clean, now),
+        )
+        self._conn.commit()
+
+    def get_chat_units(self, chat_id: int) -> str:
+        r = self._conn.execute(
+            "SELECT units FROM chat_settings WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchone()
+        if not r:
+            return "km"
+        val = str(r["units"]).lower()
+        return "mi" if val == "mi" else "km"
+
+    def set_chat_units(self, chat_id: int, units: str) -> None:
+        clean = "mi" if units.lower().startswith("mi") else "km"
+        now = int(time.time())
+        self._conn.execute(
+            """
+            INSERT INTO chat_settings (chat_id, lang, units, updated_at)
+            VALUES (?, 'en', ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                units      = excluded.units,
                 updated_at = excluded.updated_at
             """,
             (chat_id, clean, now),

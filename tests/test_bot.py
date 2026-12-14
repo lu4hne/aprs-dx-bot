@@ -10,8 +10,8 @@ from bot.aprs_parser import (
 )
 from bot.config import Settings
 from bot.db import Database
-from bot.geo import bearing_deg, compass_label, haversine_km, is_valid_coords
-from bot.telegram_bot import format_dx_alert
+from bot.geo import bearing_deg, compass_label, format_distance, haversine_km, is_valid_coords, km_to_miles, miles_to_km
+from bot.telegram_bot import _parse_distance_to_km, format_dx_alert
 
 
 def test_normalize_callsign():
@@ -67,10 +67,50 @@ def test_bilingual_compass_and_alert():
         pkt_format="uncompressed",
         raw_line="",
     )
-    msg_en = format_dx_alert(alert, lang="en")
-    msg_es = format_dx_alert(alert, lang="es")
-    assert "DIRECT RF (0 hops)" in msg_en and "(SW)" in msg_en
+    msg_en = format_dx_alert(alert, lang="en", units="km")
+    msg_en_mi = format_dx_alert(alert, lang="en", units="mi")
+    msg_es = format_dx_alert(alert, lang="es", units="km")
+    assert "DIRECT RF (0 hops)" in msg_en and "(SW)" in msg_en and "187.4 km" in msg_en
+    assert "116.4 mi" in msg_en_mi
     assert "DIRECTO RF (0 saltos)" in msg_es and "(SO)" in msg_es
+
+
+def test_units_conversion_and_parsing():
+    assert abs(miles_to_km(100.0) - 160.9344) < 0.01
+    assert abs(km_to_miles(160.9344) - 100.0) < 0.01
+    assert format_distance(160.9344, units="mi", decimals=0) == "100 mi"
+    assert format_distance(160.9344, units="km", decimals=1) == "160.9 km"
+
+    assert _parse_distance_to_km("100", "km") == 100.0
+    assert abs(_parse_distance_to_km("100", "mi") - 160.9344) < 0.01
+    assert abs(_parse_distance_to_km("100mi", "km") - 160.9344) < 0.01
+    assert _parse_distance_to_km("150km", "mi") == 150.0
+    assert _parse_distance_to_km("0", "km") is None
+    assert _parse_distance_to_km("9999", "mi") is None
+
+
+def test_sqlite_units_migration():
+    import sqlite3
+    with tempfile.TemporaryDirectory() as tmp:
+        db_file = Path(tmp) / "legacy.db"
+        # Simular base antigua sin columna 'units' en chat_settings
+        conn = sqlite3.connect(db_file)
+        conn.execute(
+            "CREATE TABLE chat_settings (chat_id INTEGER PRIMARY KEY, lang TEXT NOT NULL DEFAULT 'en', updated_at INTEGER NOT NULL)"
+        )
+        conn.execute("INSERT INTO chat_settings (chat_id, lang, updated_at) VALUES (555, 'es', 123456)")
+        conn.commit()
+        conn.close()
+
+        db = Database(str(db_file))
+        try:
+            assert db.get_chat_lang(555) == "es"
+            assert db.get_chat_units(555) == "km"
+            db.set_chat_units(555, "mi")
+            assert db.get_chat_units(555) == "mi"
+            assert db.get_chat_lang(555) == "es"
+        finally:
+            db.close()
 
 
 def test_parse_direct_rf_igate_packet():
