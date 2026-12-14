@@ -1,0 +1,16 @@
+{
+  "bulletins": [
+    {
+      "id": "BLN1",
+      "text": "Free APRS RF DX Telegram Bot: @aprs_dx_bot (IGate/Digi RF alerts)"
+    },
+    {
+      "id": "BLN2",
+      "text": "Filter RF DX by km or direct 0-hop: /follow CALL-10 150 (EN/ES)"
+    },
+    {
+      "id": "BLN3",
+      "text": "Open-source ESP32 CYD APRS TNC/IGate: github.com/lu4hne"
+    }
+  ]
+}
