@@ -70,6 +70,18 @@ class ParsedAprsPacket:
     rf_matches: Tuple[RfReceptionMatch, ...]
 
 
+_GENERIC_DIGI_PREFIXES = ("WIDE", "TRACE", "RELAY", "ECHO", "GATE")
+
+
+def _strip_zero_ssid(call: str) -> str:
+    return call[:-2] if call.endswith("-0") else call
+
+
+def _is_generic_digi(token_no_star: str) -> bool:
+    upper = token_no_star.upper()
+    return any(upper.startswith(p) for p in _GENERIC_DIGI_PREFIXES)
+
+
 def _is_satellite_token(token_no_star: str) -> bool:
     upper = token_no_star.upper()
     return any(upper == p or upper.startswith(p + "-") for p in _SATELLITE_PREFIXES)
@@ -85,10 +97,14 @@ def extract_rf_matches(
 
     Reglas APRS-IS:
     - Rechaza cualquier paquete que contenga TCPIP / TCPXX antes del constructo q.
-    - Requiere constructo qAR (IGate RF->IS) o qAO (IGate solo RX RF->IS).
-    - Si el IGate tras qAR/qAO está monitoreado:
-        * Es directo (0 saltos) si no hay digipeaters usados ('*') distintos del propio IGate.
-    - Si un digipeater usado ('*') antes de qAR/qAO está monitoreado (y no es el mismo IGate):
+    - Acepta constructos RF: qAR (IGate bidireccional), qAO (IGate solo RX),
+      qAo (IGate en puerto client-only) y qAS sin TCPIP (usado por varios IGates
+      ESP32/LoRa y gateways que no inyectan qAR directamente).
+    - Respeta la semántica AX.25/TNC2: el '*' marca el ÚLTIMO digipeater usado, por lo que
+      todos los saltos desde el inicio hasta ese '*' inclusive fueron usados por RF.
+    - Si el IGate tras el constructo q está monitoreado:
+        * Es directo (0 saltos) si no hubo digipeaters externos previos al propio IGate.
+    - Si un digipeater usado antes del constructo q está monitoreado (y no es el mismo IGate):
         * Es directo si no hubo ningún digipeater usado antes que él.
     """
     if not monitored_nodes or not path:
@@ -102,30 +118,51 @@ def extract_rf_matches(
             q_code = tok
             break
 
-    # Solo qAR y qAO garantizan inyección desde RF real
-    if q_idx == -1 or q_code not in ("qAR", "qAO"):
+    # qAR, qAO, qAo y qAS (sin TCPIP en pre_q) representan tráfico inyectado desde RF
+    if q_idx == -1 or q_code not in ("qAR", "qAO", "qAo", "qAS"):
         return ()
     if q_idx + 1 >= len(path):
         return ()
 
+    src_norm = _strip_zero_ssid(src_call.upper())
     pre_q = [t.upper() for t in path[:q_idx]]
     for tok in pre_q:
         clean = tok.rstrip("*")
         if clean.startswith("TCPIP") or clean.startswith("TCPXX"):
             return ()
 
-    igate_call = path[q_idx + 1].upper().rstrip("*")
+    igate_call = _strip_zero_ssid(path[q_idx + 1].upper().rstrip("*"))
     is_sat = any(_is_satellite_token(t.rstrip("*")) for t in pre_q)
+
+    # En formato TNC2/AX.25 solo el último digipeater usado lleva '*':
+    # todos los tokens hasta last_star_idx inclusive fueron usados.
+    last_star_idx = -1
+    for i, tok in enumerate(pre_q):
+        if tok.endswith("*"):
+            last_star_idx = i
+
+    used_hops: List[str] = [
+        _strip_zero_ssid(t.rstrip("*"))
+        for t in pre_q[: last_star_idx + 1]
+    ] if last_star_idx >= 0 else []
 
     matches: List[RfReceptionMatch] = []
 
     # 1. Coincidencia como IGate receptor RF
-    if igate_call in monitored_nodes and src_call != igate_call:
-        used_digis = tuple(
-            t.rstrip("*")
-            for t in pre_q
-            if t.endswith("*") and t.rstrip("*") != igate_call
-        )
+    if igate_call in monitored_nodes and src_norm != igate_call:
+        if igate_call in used_hops:
+            ig_idx = used_hops.index(igate_call)
+            before_ig = [h for h in used_hops[:ig_idx] if h != igate_call]
+            after_ig = [
+                h for h in used_hops[ig_idx + 1 :]
+                if h != igate_call and not _is_generic_digi(h)
+            ]
+            # Si el propio IGate digipeó una trama recibida directo (ej: IGATE,WIDE1*,qAR,IGATE),
+            # before_ig y after_ig quedan vacíos -> recepción directa.
+            used_digis = tuple(before_ig + after_ig)
+        else:
+            used_digis = tuple(used_hops)
+
         matches.append(
             RfReceptionMatch(
                 node_call=igate_call,
@@ -139,20 +176,19 @@ def extract_rf_matches(
     # 2. Coincidencia como Digipeater RF (cuando el nodo no es el mismo IGate)
     seen_digis = {igate_call}
     earlier_used: List[str] = []
-    for tok in pre_q:
-        if tok.endswith("*"):
-            digi_call = tok.rstrip("*")
-            if digi_call in monitored_nodes and digi_call not in seen_digis and digi_call != src_call:
-                seen_digis.add(digi_call)
-                matches.append(
-                    RfReceptionMatch(
-                        node_call=digi_call,
-                        role="DIGI",
-                        is_direct=(len(earlier_used) == 0),
-                        via_digis=tuple(earlier_used),
-                        is_satellite=is_sat,
-                    )
+    for digi_call in used_hops:
+        if digi_call in monitored_nodes and digi_call not in seen_digis and digi_call != src_norm:
+            seen_digis.add(digi_call)
+            matches.append(
+                RfReceptionMatch(
+                    node_call=digi_call,
+                    role="DIGI",
+                    is_direct=(len(earlier_used) == 0),
+                    via_digis=tuple(earlier_used),
+                    is_satellite=is_sat,
                 )
+            )
+        if not _is_generic_digi(digi_call) or not earlier_used:
             earlier_used.append(digi_call)
 
     return tuple(matches)
@@ -177,7 +213,7 @@ def parse_tnc2_line(raw_line: str, monitored_nodes: Set[str]) -> Optional[Parsed
     if not parts:
         return None
 
-    src_call = src_raw.strip().upper()
+    src_call = _strip_zero_ssid(src_raw.strip().upper())
     dst_call = parts[0].upper()
     path = tuple(parts[1:])
 

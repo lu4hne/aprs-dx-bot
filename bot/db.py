@@ -373,6 +373,14 @@ class Database:
         )
         self._conn.commit()
 
+    def clear_node_cooldowns(self, chat_id: int, node_call: str) -> None:
+        """Limpia el cooldown de alertas para un chat/nodo (útil al bajar distancia o cambiar modo)."""
+        self._conn.execute(
+            "DELETE FROM alert_cooldowns WHERE chat_id = ? AND node_call = ?",
+            (chat_id, node_call),
+        )
+        self._conn.commit()
+
     # --- Historial y ranking DX ---
 
     def record_dx(

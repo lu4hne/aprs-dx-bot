@@ -81,8 +81,9 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "• <b>APRS-IS:</b> {state}\n"
             "• <b>Server:</b> <code>{banner}</code>\n"
             "• <b>Active nodes:</b> {nodes} ({subs} subscriptions in {chats} chats)\n"
-            "• <b>Packets processed:</b> {pkts} | <b>Alerts sent:</b> {alerts}"
+            "• <b>Packets:</b> {pkts} | <b>RF pos:</b> {rf} | <b>Alerts:</b> {alerts}{no_qth_note}"
         ),
+        "status_no_qth_note": "\n• ⚠️ <b>Skipped (missing QTH):</b> {cnt} — use <code>/qth</code>",
         "lang_usage": (
             "🌐 Current language: <b>English</b>\n"
             "Use <code>/lang en</code> for English or <code>/lang es</code> for Español."
@@ -185,8 +186,9 @@ _STRINGS: Dict[str, Dict[str, str]] = {
             "• <b>APRS-IS:</b> {state}\n"
             "• <b>Servidor:</b> <code>{banner}</code>\n"
             "• <b>Nodos activos:</b> {nodes} ({subs} suscripciones en {chats} chats)\n"
-            "• <b>Tramas procesadas:</b> {pkts} | <b>Alertas enviadas:</b> {alerts}"
+            "• <b>Tramas:</b> {pkts} | <b>RF con pos.:</b> {rf} | <b>Alertas:</b> {alerts}{no_qth_note}"
         ),
+        "status_no_qth_note": "\n• ⚠️ <b>Omitidas sin QTH:</b> {cnt} — configurá con <code>/qth</code>",
         "lang_usage": (
             "🌐 Idioma actual: <b>Español</b>\n"
             "Usá <code>/lang en</code> para English o <code>/lang es</code> para Español."

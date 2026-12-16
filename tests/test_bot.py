@@ -144,6 +144,49 @@ def test_reject_tcpip_internet_packet():
     pkt = parse_tnc2_line(line, {"T2BRAZIL", "LU4HNE-10"})
     assert pkt is None
 
+    # qAS con TCPIP* en el path sigue siendo Internet y debe rechazarse
+    line_qas_tcp = "DL1MMS-10>APMI06,TCPIP*,qAS,LU4HNE-10:@161134z3256.65S/06039.03W>Internet qAS"
+    assert parse_tnc2_line(line_qas_tcp, {"LU4HNE-10"}) is None
+
+
+def test_parse_qao_and_qas_rf_packets():
+    # qAo (IGate solo RX en puerto client-only)
+    line_qao = "LU1ABC-9>APRS,WIDE1-1,qAo,LU4HNE-10:!3256.65S/06039.03W>Via qAo"
+    pkt_qao = parse_tnc2_line(line_qao, {"LU4HNE-10"})
+    assert pkt_qao is not None
+    assert len(pkt_qao.rf_matches) == 1
+    assert pkt_qao.rf_matches[0].role == "IGATE"
+    assert pkt_qao.rf_matches[0].is_direct is True
+
+    # qAS sin TCPIP (IGates ESP32/LoRa que no inyectan qAR)
+    line_qas = "PY5SG-15>APE32I,WIDE1-1,WIDE2-1,qAS,LU4HNE-10:/161128z3256.65S/06039.03W#ESP32 RF"
+    pkt_qas = parse_tnc2_line(line_qas, {"LU4HNE-10"})
+    assert pkt_qas is not None
+    assert len(pkt_qas.rf_matches) == 1
+    assert pkt_qas.rf_matches[0].role == "IGATE"
+    assert pkt_qas.rf_matches[0].is_direct is True
+
+
+def test_parse_multihop_tnc2_digipeater_without_trailing_star():
+    # En TNC2 solo el último salto usado lleva '*': LU4HNE-10 también repitió la trama
+    line = "LU1ABC-9>APRS,LU4HNE-10,WIDE1*,WIDE2-1,qAR,LU9HPO-10:!3256.65S/06039.03W>New-N trace"
+    pkt = parse_tnc2_line(line, {"LU4HNE-10", "LU9HPO-10"})
+    assert pkt is not None
+    by_node = {m.node_call: m for m in pkt.rf_matches}
+    assert by_node["LU4HNE-10"].role == "DIGI"
+    assert by_node["LU4HNE-10"].is_direct is True
+    assert by_node["LU9HPO-10"].role == "IGATE"
+    assert by_node["LU9HPO-10"].is_direct is False
+    assert "LU4HNE-10" in by_node["LU9HPO-10"].via_digis
+
+    # Fill-in Digi + IGate que gatea su propia trama tras expandir WIDE1-1 -> directo
+    line_self_digi = "LU1ABC-9>APRS,LU4HNE-10,WIDE1*,WIDE2-1,qAR,LU4HNE-10:!3256.65S/06039.03W>Fill-in"
+    pkt_self = parse_tnc2_line(line_self_digi, {"LU4HNE-10"})
+    assert pkt_self is not None
+    assert len(pkt_self.rf_matches) == 1
+    assert pkt_self.rf_matches[0].role == "IGATE"
+    assert pkt_self.rf_matches[0].is_direct is True
+
 
 def test_satellite_detection():
     line = "LU1ABC-9>APRS,ARISS*,qAR,LU4HNE-10:!3256.65S/06039.03W>Via ISS"

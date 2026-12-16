@@ -241,7 +241,7 @@ class TelegramDxBot:
 
         for extra in args[1:]:
             low = extra.strip().lower()
-            if low in ("direct", "directo", "0", "rf"):
+            if low in ("direct", "directo", "rf"):
                 direct_only = True
             elif low in ("all", "todos", "digi"):
                 direct_only = False
@@ -315,6 +315,7 @@ class TelegramDxBot:
             return
 
         if self.db.update_distance(update.effective_chat.id, node, dist_km):
+            self.db.clear_node_cooldowns(update.effective_chat.id, node)
             await update.message.reply_text(
                 tr(lang, "distance_ok", node=node, dist_str=format_distance(dist_km, units=units, decimals=0)),
                 parse_mode=ParseMode.HTML,
@@ -339,6 +340,7 @@ class TelegramDxBot:
             return
         direct_only = args[1].lower() in ("direct", "directo")
         if self.db.update_direct_only(update.effective_chat.id, node, direct_only):
+            self.db.clear_node_cooldowns(update.effective_chat.id, node)
             lbl = tr(lang, "mode_direct") if direct_only else tr(lang, "mode_all")
             await update.message.reply_text(
                 tr(lang, "mode_ok", node=node, mode=lbl),
@@ -463,13 +465,19 @@ class TelegramDxBot:
             uptime_min = int((time.time() - (self.aprs_client.connected_since or time.time())) // 60)
             st = tr(lang, "status_connected", mins=uptime_min)
             pkts = self.aprs_client.packets_seen
+            rf = self.aprs_client.rf_matches_seen
+            no_qth = self.aprs_client.skipped_no_qth
             alerts = self.aprs_client.alerts_dispatched
             banner = html.escape(self.aprs_client.server_banner or self.settings.aprs_is_host)
         else:
             st = tr(lang, "status_reconnecting")
             pkts = self.aprs_client.packets_seen if self.aprs_client else 0
+            rf = self.aprs_client.rf_matches_seen if self.aprs_client else 0
+            no_qth = self.aprs_client.skipped_no_qth if self.aprs_client else 0
             alerts = self.aprs_client.alerts_dispatched if self.aprs_client else 0
             banner = html.escape(self.settings.aprs_is_host)
+
+        no_qth_note = tr(lang, "status_no_qth_note", cnt=no_qth) if no_qth > 0 else ""
 
         await update.message.reply_text(
             tr(
@@ -482,7 +490,9 @@ class TelegramDxBot:
                 subs=subs_cnt,
                 chats=chats_cnt,
                 pkts=pkts,
+                rf=rf,
                 alerts=alerts,
+                no_qth_note=no_qth_note,
             ),
             parse_mode=ParseMode.HTML,
         )
