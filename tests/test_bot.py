@@ -196,6 +196,42 @@ def test_satellite_detection():
     assert pkt.rf_matches[0].is_direct is False
 
 
+def test_failed_send_does_not_apply_cooldown():
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(str(Path(tmp) / "test.db"))
+        try:
+            settings = Settings(telegram_bot_token="dummy", db_path=str(Path(tmp) / "test.db"))
+            attempts = {"count": 0}
+            received: list[DxAlertPayload] = []
+
+            async def flaky_send(payload: DxAlertPayload) -> bool:
+                attempts["count"] += 1
+                if attempts["count"] == 1:
+                    return False  # Simula fallo de red Telegram
+                received.append(payload)
+                return True
+
+            client = AprsIsClient(settings, db, flaky_send)
+            db.upsert_subscription(1001, "LU4HNE-10", 10.0, direct_only=False, cooldown_min=30)
+            db.set_node_position("LU4HNE-10", -31.327, -64.265, source="manual")
+
+            async def scenario() -> None:
+                pkt_line = "LU1DX-9>APRS,WIDE1-1,qAR,LU4HNE-10:!3256.65S/06039.03W>Prueba"
+                # 1er intento falla -> no debe contar ni aplicar cooldown
+                await client._handle_packet_line(pkt_line)
+                assert client.alerts_dispatched == 0
+                assert len(received) == 0
+
+                # 2do intento enseguida -> debe reintentar y entregar la alerta
+                await client._handle_packet_line(pkt_line)
+                assert client.alerts_dispatched == 1
+                assert len(received) == 1
+
+            asyncio.run(scenario())
+        finally:
+            db.close()
+
+
 def test_end_to_end_alert_and_cooldown():
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(str(Path(tmp) / "test.db"))

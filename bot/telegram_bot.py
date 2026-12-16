@@ -1,3 +1,4 @@
+import asyncio
 import html
 import logging
 import time
@@ -6,8 +7,9 @@ from urllib.parse import quote
 
 from telegram import BotCommand, Update
 from telegram.constants import ParseMode
-from telegram.error import Forbidden, TelegramError
+from telegram.error import Forbidden, NetworkError, TelegramError, TimedOut
 from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.request import HTTPXRequest
 
 from . import __version__
 from .aprs_client import AprsIsClient, DxAlertPayload
@@ -100,8 +102,15 @@ class TelegramDxBot:
         self.on_subscriptions_changed = on_subscriptions_changed
         self.aprs_client: Optional[AprsIsClient] = None
 
-        self.app = Application.builder().token(settings.telegram_bot_token).build()
+        request = HTTPXRequest(
+            connect_timeout=10.0,
+            read_timeout=15.0,
+            write_timeout=15.0,
+            pool_timeout=5.0,
+        )
+        self.app = Application.builder().token(settings.telegram_bot_token).request(request).build()
         self._register_handlers()
+        self.app.add_error_handler(self._on_error)
 
     def attach_aprs_client(self, client: AprsIsClient) -> None:
         self.aprs_client = client
@@ -150,21 +159,54 @@ class TelegramDxBot:
         ]
         await self.app.bot.set_my_commands(commands)
 
-    async def send_dx_alert(self, alert: DxAlertPayload) -> None:
+    async def _on_error(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+        err = context.error
+        if isinstance(err, (NetworkError, TimedOut)):
+            logger.warning("Error de red transitorio con Telegram API: %s", err)
+        else:
+            logger.error("Error no controlado en handler de Telegram: %s", err, exc_info=err)
+
+    async def send_dx_alert(self, alert: DxAlertPayload) -> bool:
         lang = self.db.get_chat_lang(alert.chat_id) or "en"
         units = self.db.get_chat_units(alert.chat_id)
         text = format_dx_alert(alert, lang=lang, units=units)
-        try:
-            await self.app.bot.send_message(
-                chat_id=alert.chat_id,
-                text=text,
-                parse_mode=ParseMode.HTML,
-                disable_web_page_preview=True,
-            )
-        except Forbidden:
-            logger.warning("Bot bloqueado o expulsado del chat %s.", alert.chat_id)
-        except TelegramError as exc:
-            logger.error("Error Telegram enviando a %s: %s", alert.chat_id, exc)
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                await self.app.bot.send_message(
+                    chat_id=alert.chat_id,
+                    text=text,
+                    parse_mode=ParseMode.HTML,
+                    disable_web_page_preview=True,
+                )
+                return True
+            except Forbidden:
+                logger.warning("Bot bloqueado o expulsado del chat %s.", alert.chat_id)
+                return False
+            except (NetworkError, TimedOut) as exc:
+                if attempt < max_attempts:
+                    delay = 1.5 * attempt
+                    logger.warning(
+                        "Error de red enviando alerta a %s (intento %d/%d): %s. Reintentando en %.1fs...",
+                        alert.chat_id,
+                        attempt,
+                        max_attempts,
+                        exc,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                else:
+                    logger.error(
+                        "No se pudo enviar alerta a %s tras %d intentos por error de red: %s",
+                        alert.chat_id,
+                        max_attempts,
+                        exc,
+                    )
+                    return False
+            except TelegramError as exc:
+                logger.error("Error Telegram enviando a %s: %s", alert.chat_id, exc)
+                return False
+        return False
 
     # --- Handlers de comandos ---
 

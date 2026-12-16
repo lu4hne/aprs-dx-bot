@@ -32,7 +32,7 @@ class DxAlertPayload:
     raw_line: str
 
 
-AlertCallback = Callable[[DxAlertPayload], Awaitable[None]]
+AlertCallback = Callable[[DxAlertPayload], Awaitable[Optional[bool]]]
 
 
 class AprsIsClient:
@@ -303,12 +303,6 @@ class AprsIsClient:
                 )
                 continue
 
-            self.db.mark_alerted(
-                chat_id=sub.chat_id,
-                node_call=match.node_call,
-                station_call=pkt.src_call,
-                distance_km=dist_km,
-            )
             payload = DxAlertPayload(
                 chat_id=sub.chat_id,
                 node_call=match.node_call,
@@ -326,6 +320,27 @@ class AprsIsClient:
                 pkt_format=pkt.pkt_format,
                 raw_line=pkt.raw,
             )
+            try:
+                sent = await self.on_alert(payload)
+            except Exception as exc:
+                logger.error("Error enviando alerta Telegram a chat %s: %s", sub.chat_id, exc)
+                sent = False
+
+            if sent is False:
+                logger.warning(
+                    "Alerta DX NO entregada a chat %s (%s en %s): se omite cooldown para reintentar en la próxima trama",
+                    sub.chat_id,
+                    pkt.src_call,
+                    match.node_call,
+                )
+                continue
+
+            self.db.mark_alerted(
+                chat_id=sub.chat_id,
+                node_call=match.node_call,
+                station_call=pkt.src_call,
+                distance_km=dist_km,
+            )
             self.alerts_dispatched += 1
             logger.info(
                 "Alerta DX enviada a chat %s: %s en %s (%.1f km, %s)",
@@ -335,7 +350,3 @@ class AprsIsClient:
                 dist_km,
                 "directo" if match.is_direct else f"via {via_str or 'digi'}",
             )
-            try:
-                await self.on_alert(payload)
-            except Exception as exc:
-                logger.error("Error enviando alerta Telegram a chat %s: %s", sub.chat_id, exc)
